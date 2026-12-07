@@ -60,13 +60,19 @@ try {
   process.exit(1);
 }
 
+// \newcommand, \def, \let, \newenvironment and \DeclareMathOperator all store
+// their macros in these three maps of the one TeX input. Clearing the maps after
+// each formula keeps a definition from carrying over to the formulas after it.
+function forgetMacros() {
+  const { NewcommandTables } = MathJax._.input.tex.newcommand.NewcommandUtil;
+  const { handlers } = MathJax.startup.input[0].parseOptions;
+  Object.values(NewcommandTables).forEach((name) => handlers.retrieve(name).map.clear());
+}
+
 function convertToSvg(latex, format, pixelsPerEx) {
   const display = format !== 'inline-TeX';
   const ex = Number(pixelsPerEx) || 6;
-  // One TeX input serves every formula, so a group keeps the macros a formula
-  // defines from carrying over to the formulas after it. The line break keeps a
-  // trailing backslash or comment of the formula from swallowing the \endgroup.
-  return MathJax.tex2svgPromise(`\\begingroup ${latex}\n\\endgroup`, {
+  return MathJax.tex2svgPromise(latex, {
     display: display,
     em: ex * 2,
     ex: ex,
@@ -85,13 +91,13 @@ function convertToSvg(latex, format, pixelsPerEx) {
       throw new Error(mathError[1]);
     }
     return xml;
-  });
+  }).finally(forgetMacros);
 }
 
 MathJax.init({
   loader: {
     require: require,
-    load: ['input/tex', 'output/svg', '[tex]/begingroup'],
+    load: ['input/tex', 'output/svg'],
     // Font packages can report an older component version than MathJax itself.
     versionWarnings: false,
   },
@@ -104,7 +110,6 @@ MathJax.init({
   tex: {
     packages: {
       '[-]': ['noundefined'], // raise an error for an unknown command instead of rendering it as red text
-      '[+]': ['begingroup'], // provide the group that scopes the macros of a formula to that formula
     },
   },
   svg: {
