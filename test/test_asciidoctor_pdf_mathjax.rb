@@ -99,7 +99,47 @@ class TestAsciidoctorPdfMathjax < Minitest::Test
     refute_empty embedded, 'The inline formula was not embedded as SVG'
   end
 
+  def test_that_an_undefined_tex_command_falls_back_with_a_warning
+    command = '\foo'
+    formula = "#{command}{x}"
+
+    messages = convert_inline_formulas(formula)
+
+    refute embedded?(messages, formula), 'Embedded despite the error'
+    assert failed?(messages, command), 'No warning logged'
+  end
+
+  def test_that_a_newcommand_does_not_carry_over_to_later_formulas
+    command = '\myx'
+    definition = "\\newcommand{#{command}}{X}#{command}"
+
+    messages = convert_inline_formulas(definition, command)
+
+    assert embedded?(messages, definition), 'Macro unusable in its formula'
+    refute embedded?(messages, command), 'Macro leaked into a later formula'
+    assert failed?(messages, command), 'No warning logged'
+  end
+
   private
+
+  def convert_inline_formulas(*formulas)
+    logger = Asciidoctor::MemoryLogger.new
+    logger.level = Logger::DEBUG
+    Asciidoctor::LoggerManager.logger = logger
+    input = formulas.map { |formula| "latexmath:[#{formula}]" }.join("\n\n")
+    Dir.mktmpdir do |dir|
+      Asciidoctor.convert input, base_dir: dir, to_file: File.join(dir, 'formulas.pdf'), safe: :safe, backend: 'pdf'
+    end
+    logger.messages.map { |entry| entry[:message].to_s }
+  end
+
+  def embedded?(messages, formula)
+    messages.any? { |message| message.start_with?("#{AsciidoctorPDFExtensions::EMBEDDED_INLINE_STEM} #{formula} ") }
+  end
+
+  def failed?(messages, fragment)
+    messages.any? { |message| message.start_with?(AsciidoctorPDFExtensions::FAILED_INLINE_STEM) && message.include?(fragment) }
+  end
 
   def verify_conversion_of(case_name, extra_attributes = {})
     approved = false

@@ -60,6 +60,15 @@ try {
   process.exit(1);
 }
 
+// \newcommand, \def, \let, \newenvironment and \DeclareMathOperator all store
+// their macros in these three maps of the one TeX input. Clearing the maps after
+// each formula keeps a definition from carrying over to the formulas after it.
+function forgetMacros() {
+  const { NewcommandTables } = MathJax._.input.tex.newcommand.NewcommandUtil;
+  const { handlers } = MathJax.startup.input[0].parseOptions;
+  Object.values(NewcommandTables).forEach((name) => handlers.retrieve(name).map.clear());
+}
+
 function convertToSvg(latex, format, pixelsPerEx) {
   const display = format !== 'inline-TeX';
   const ex = Number(pixelsPerEx) || 6;
@@ -82,7 +91,7 @@ function convertToSvg(latex, format, pixelsPerEx) {
       throw new Error(mathError[1]);
     }
     return xml;
-  });
+  }).finally(forgetMacros);
 }
 
 MathJax.init({
@@ -97,6 +106,11 @@ MathJax.init({
     fontExtensions: fontExtensions,
     displayOverflow: 'overflow',
     linebreaks: { inline: false },
+  },
+  tex: {
+    packages: {
+      '[-]': ['noundefined'], // raise an error for an unknown command instead of rendering it as red text
+    },
   },
   svg: {
     fontCache: 'local',
