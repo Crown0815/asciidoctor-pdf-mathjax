@@ -102,10 +102,10 @@ MathJax.init({
     linebreaks: { inline: false },
   },
   tex: {
-    // noundefined renders an unknown command as red text instead of raising an
-    // error, which would embed a typo instead of falling back to the source.
-    // begingroup provides the group that scopes macros to one formula.
-    packages: { '[-]': ['noundefined'], '[+]': ['begingroup'] },
+    packages: {
+      '[-]': ['noundefined'], // raise an error for an unknown command instead of rendering it as red text
+      '[+]': ['begingroup'], // provide the group that scopes the macros of a formula to that formula
+    },
   },
   svg: {
     fontCache: 'local',
