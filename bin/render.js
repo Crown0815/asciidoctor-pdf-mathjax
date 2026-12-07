@@ -98,6 +98,11 @@ MathJax.init({
     displayOverflow: 'overflow',
     linebreaks: { inline: false },
   },
+  tex: {
+    // noundefined renders an unknown command as red text instead of raising an
+    // error, which would embed a typo instead of falling back to the source.
+    packages: { '[-]': ['noundefined'] },
+  },
   svg: {
     fontCache: 'local',
   },
