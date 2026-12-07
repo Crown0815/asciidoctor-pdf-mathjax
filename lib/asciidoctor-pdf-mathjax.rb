@@ -19,6 +19,12 @@ class AsciidoctorPDFExtensions < (Asciidoctor::Converter.for 'pdf')
   register_for 'pdf'
   FontAttributes = Struct.new(:font_size, :font_color, :font_full_height, :font_baseline)
 
+  # Log message prefixes. The tests look for them to tell an embedded formula from a fallback.
+  EMBEDDED_BLOCK_STEM = 'Successfully embedded stem block (as latex)'
+  FAILED_BLOCK_STEM = 'Failed to convert STEM to SVG'
+  EMBEDDED_INLINE_STEM = 'Successfully embedded stem inline'
+  FAILED_INLINE_STEM = 'Error processing stem'
+
   @tempfiles = []
   class << self
     attr_reader :tempfiles
@@ -36,7 +42,7 @@ class AsciidoctorPDFExtensions < (Asciidoctor::Converter.for 'pdf')
       # noinspection RubyResolve
       code_padding = @theme.code_padding
       if svg_output.nil? || svg_output.empty?
-        logger.warn "Failed to convert STEM to SVG: #{error} (Fallback to code block)"
+        logger.warn "#{FAILED_BLOCK_STEM}: #{error} (Fallback to code block)"
         pad_box code_padding, node do
           theme_font :code do
             typeset_formatted_text [{ text: (guard_indentation latex_content), color: @font_color }],
@@ -62,7 +68,7 @@ class AsciidoctorPDFExtensions < (Asciidoctor::Converter.for 'pdf')
           pad_box code_padding, node do
             begin
               image_obj = image svg_file.path, position: :center, width: svg_width, height: nil
-              logger.debug "Successfully embedded stem block (as latex) #{latex_content} as SVG image" if image_obj
+              logger.debug "#{EMBEDDED_BLOCK_STEM} #{latex_content} as SVG image" if image_obj
             rescue Prawn::Errors::UnsupportedImageType => e
               logger.warn "Unsupported image type error: #{e.message}"
             rescue StandardError => e
@@ -87,7 +93,7 @@ class AsciidoctorPDFExtensions < (Asciidoctor::Converter.for 'pdf')
 
     svg_output, error = stem_to_svg(latex_content, true, math_font)
     if svg_output.nil? || svg_output.empty?
-      logger.warn "Error processing stem: #{error || 'No SVG output'}"
+      logger.warn "#{FAILED_INLINE_STEM}: #{error || 'No SVG output'}"
       return super
     end
     adjusted_svg, svg_width = adjust_svg_to_match_text(svg_output, font)
@@ -97,7 +103,7 @@ class AsciidoctorPDFExtensions < (Asciidoctor::Converter.for 'pdf')
       tmp_svg.write(adjusted_svg)
       tmp_svg.close
 
-      logger.debug "Successfully embedded stem inline #{node.text} with font #{math_font} as SVG image"
+      logger.debug "#{EMBEDDED_INLINE_STEM} #{node.text} with font #{math_font} as SVG image"
       quoted_text = "<img src=\"#{tmp_svg.path}\" format=\"svg\" width=\"#{svg_width}\" alt=\"#{node.text.gsub('"', '&quot;')}\">"
       node.id ? %(<a id="#{node.id}">#{DummyText}</a>#{quoted_text}) : quoted_text
     rescue => e

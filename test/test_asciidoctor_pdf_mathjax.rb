@@ -40,9 +40,6 @@ class TestAsciidoctorPdfMathjax < Minitest::Test
   end
 
   PDF_COMPARISON_DIFFERENT_MESSAGE = 'PDF files are different'
-  # Log messages of the converter that tell whether a formula was embedded or fell back to its source
-  EMBEDDED_INLINE_STEM = 'Successfully embedded stem inline'
-  FAILED_INLINE_STEM = 'Error processing stem'
   STEM_SOURCES = %w[asciimath stem_asciimath latex stem_latex latex-mini]
 
   STEM_SOURCES.each do |testcase|
@@ -137,11 +134,11 @@ class TestAsciidoctorPdfMathjax < Minitest::Test
   end
 
   def embedded?(messages, formula)
-    messages.any? { |message| message.start_with?("#{EMBEDDED_INLINE_STEM} #{formula} ") }
+    messages.any? { |message| message.start_with?("#{AsciidoctorPDFExtensions::EMBEDDED_INLINE_STEM} #{formula} ") }
   end
 
   def failed?(messages, fragment)
-    messages.any? { |message| message.start_with?(FAILED_INLINE_STEM) && message.include?(fragment) }
+    messages.any? { |message| message.start_with?(AsciidoctorPDFExtensions::FAILED_INLINE_STEM) && message.include?(fragment) }
   end
 
   def verify_conversion_of(case_name, extra_attributes = {})
