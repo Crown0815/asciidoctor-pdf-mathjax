@@ -63,7 +63,10 @@ try {
 function convertToSvg(latex, format, pixelsPerEx) {
   const display = format !== 'inline-TeX';
   const ex = Number(pixelsPerEx) || 6;
-  return MathJax.tex2svgPromise(latex, {
+  // One TeX input serves every formula, so a group keeps the macros a formula
+  // defines from carrying over to the formulas after it. The line break keeps a
+  // trailing backslash or comment of the formula from swallowing the \endgroup.
+  return MathJax.tex2svgPromise(`\\begingroup ${latex}\n\\endgroup`, {
     display: display,
     em: ex * 2,
     ex: ex,
@@ -88,7 +91,7 @@ function convertToSvg(latex, format, pixelsPerEx) {
 MathJax.init({
   loader: {
     require: require,
-    load: ['input/tex', 'output/svg'],
+    load: ['input/tex', 'output/svg', '[tex]/begingroup'],
     // Font packages can report an older component version than MathJax itself.
     versionWarnings: false,
   },
@@ -101,7 +104,8 @@ MathJax.init({
   tex: {
     // noundefined renders an unknown command as red text instead of raising an
     // error, which would embed a typo instead of falling back to the source.
-    packages: { '[-]': ['noundefined'] },
+    // begingroup provides the group that scopes macros to one formula.
+    packages: { '[-]': ['noundefined'], '[+]': ['begingroup'] },
   },
   svg: {
     fontCache: 'local',
