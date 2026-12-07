@@ -40,6 +40,9 @@ class TestAsciidoctorPdfMathjax < Minitest::Test
   end
 
   PDF_COMPARISON_DIFFERENT_MESSAGE = 'PDF files are different'
+  # Log messages of the converter that tell whether a formula was embedded or fell back to its source
+  EMBEDDED_INLINE_STEM = 'Successfully embedded stem inline'
+  FAILED_INLINE_STEM = 'Error processing stem'
   STEM_SOURCES = %w[asciimath stem_asciimath latex stem_latex latex-mini]
 
   STEM_SOURCES.each do |testcase|
@@ -99,7 +102,36 @@ class TestAsciidoctorPdfMathjax < Minitest::Test
     refute_empty embedded, 'The inline formula was not embedded as SVG'
   end
 
+  def test_that_an_undefined_tex_command_falls_back_with_a_warning
+    command = '\foo'
+    formula = "#{command}{x}"
+
+    messages = convert_inline_formulas(formula)
+
+    refute embedded?(messages, formula), 'Embedded despite the error'
+    assert failed?(messages, command), 'No warning logged'
+  end
+
   private
+
+  def convert_inline_formulas(*formulas)
+    logger = Asciidoctor::MemoryLogger.new
+    logger.level = Logger::DEBUG
+    Asciidoctor::LoggerManager.logger = logger
+    input = formulas.map { |formula| "latexmath:[#{formula}]" }.join("\n\n")
+    Dir.mktmpdir do |dir|
+      Asciidoctor.convert input, base_dir: dir, to_file: File.join(dir, 'formulas.pdf'), safe: :safe, backend: 'pdf'
+    end
+    logger.messages.map { |entry| entry[:message].to_s }
+  end
+
+  def embedded?(messages, formula)
+    messages.any? { |message| message.start_with?("#{EMBEDDED_INLINE_STEM} #{formula} ") }
+  end
+
+  def failed?(messages, fragment)
+    messages.any? { |message| message.start_with?(FAILED_INLINE_STEM) && message.include?(fragment) }
+  end
 
   def verify_conversion_of(case_name, extra_attributes = {})
     approved = false
