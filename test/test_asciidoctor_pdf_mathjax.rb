@@ -112,6 +112,17 @@ class TestAsciidoctorPdfMathjax < Minitest::Test
     assert failed?(messages, command), 'No warning logged'
   end
 
+  def test_that_a_newcommand_does_not_carry_over_to_later_formulas
+    command = '\myx'
+    definition = "\\newcommand{#{command}}{X}#{command}"
+
+    messages = convert_inline_formulas(definition, command)
+
+    assert embedded?(messages, definition), 'Macro unusable in its formula'
+    refute embedded?(messages, command), 'Macro leaked into a later formula'
+    assert failed?(messages, command), 'No warning logged'
+  end
+
   private
 
   def convert_inline_formulas(*formulas)
